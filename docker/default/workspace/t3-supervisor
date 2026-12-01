@@ -93,8 +93,8 @@ backup_homes() {
     python3 "$backup" "$HOME/.$name" "$home_snapshot/$name" once || failed=1
   done
   if [ -f "$HOME/.claude.json" ]; then
-    cp --preserve=timestamps "$HOME/.claude.json" "$home_snapshot/claude.json.tmp"
-    mv "$home_snapshot/claude.json.tmp" "$home_snapshot/claude.json"
+    cp --preserve=timestamps "$HOME/.claude.json" "$home_snapshot/claude.json.tmp" \
+      && mv "$home_snapshot/claude.json.tmp" "$home_snapshot/claude.json" || failed=1
   fi
   return "$failed"
 }
