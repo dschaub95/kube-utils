@@ -60,15 +60,3 @@ kubectl -n imsb exec -it statefulset-darius-cpu-0 -- /bin/bash
 ```
 
 This restricts filesystem access to mounted PVC data. It is not an absolute guarantee against container or kernel vulnerabilities, pre-existing hard links to files elsewhere on the PVC, or independent access to network storage services.
-
-To setup a persistent volume claim for the current user, run:
-
-```bash
-kubectl apply -f ./kube/pvc.yaml
-```
-
-To setup a config map for any user, run:
-
-```bash
-kubectl apply -f ./kube/config_map.yaml
-```
