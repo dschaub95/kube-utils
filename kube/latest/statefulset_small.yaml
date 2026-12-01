@@ -38,25 +38,12 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          env:
+          - name: T3_STATE_DIR
+            value: /epyc/projects/dschaub/.t3-small
+          # The image's entrypoint updates the CLIs and supervises T3 with snapshots in T3_STATE_DIR.
           command:
-          - /bin/bash
-          - -c
-          - |
-            . "$HOME/.nvm/nvm.sh"
-            export PATH="$HOME/.local/bin:$PATH"
-            codex update || true
-            curl -fsSL https://claude.ai/install.sh | bash || true
-            curl -fsS https://cursor.com/install | bash || true
-
-            # start.sh on the PVC owns T3's version, restore and backups.
-            # If it fails, keep the container up so the pod can still be exec'd into.
-            /epyc/projects/dschaub/.t3-small/start.sh &
-            supervisor_pid=$!
-            trap 'kill -TERM "$supervisor_pid" 2>/dev/null; wait "$supervisor_pid"; exit 0' TERM INT
-            wait "$supervisor_pid" || echo "start.sh exited with status $?; T3 is down" >&2
-            sleep infinity &
-            wait $!
-
+          - workspace-start
           image: human0815/cuda-conda:latest
           imagePullPolicy: Always
           name: darius
