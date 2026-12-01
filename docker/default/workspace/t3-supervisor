@@ -48,7 +48,7 @@ fi
 # The image ships these tools; refresh them after the restore, so their defaults don't shadow restored files,
 # but never block startup on it.
 for tool in codex claude agent agy; do
-  "$tool" update 9>&- || true
+  timeout -k 10 120 "$tool" update 9>&- </dev/null || true
 done
 
 if [ ! -x "$t3_dir/t3" ]; then
