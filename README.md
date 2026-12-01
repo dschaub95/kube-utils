@@ -39,6 +39,28 @@ To create a statefulset run (you need to adapt the mount paths in the file, acco
 kubectl apply -f ./kube/latest/statefulset_small.yaml
 ```
 
+### CPU workspace with restricted PVC access
+
+[`kube/latest/statefulset_cpu.yaml`](kube/latest/statefulset_cpu.yaml) creates a CPU workspace in `imsb` with requests and limits of 16 CPU equivalents and 32 GiB RAM, without requesting a GPU. It uses the `human0815/cuda-conda:workspace-test` image, which ships Codex CLI, Claude Code, Cursor CLI, Antigravity CLI, and T3 Code. The container runs the image's `workspace-start` entrypoint. It updates the CLIs without blocking startup on failures, then supervises `t3 serve` on `127.0.0.1:3773`.
+
+The existing `pvc-deltabonn-6` claim must exist in `imsb`, with a `dschaub` directory accessible to UID `2856` and GID `1735`. The namespace's admission policy requires `nodeSelector.env: imsb`. Only that directory is mounted, using Kubernetes [`subPath`](https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath), at `/deltabonn6/dschaub`, `/deltabonn-6/dschaub`, and `/epyc/projects/dschaub`. The PVC root and other PVCs are not mounted. [Privilege escalation is disabled](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/), capabilities are dropped, and no service-account token is mounted.
+
+The workspace is designed to stay up:
+
+- `updateStrategy: OnDelete`: re-applying the manifest never restarts a running pod. Delete the pod to roll out changes.
+- A watchdog restarts T3 after three failed health checks. If the supervisor itself fails, the container stays up so you can still `exec` into it.
+- Readiness waits only for an HTTP response from T3.
+- `T3_STATE_DIR` (`/epyc/projects/dschaub/.t3-cpu`) on the PVC holds the T3 version, its runtime, and periodic snapshots of T3's userdata and `~/.claude`. They are restored when the container is recreated. A 120 s grace period lets the final snapshot finish.
+
+```bash
+kubectl apply -f ./kube/latest/statefulset_cpu.yaml
+kubectl -n imsb delete pod statefulset-darius-cpu-0   # only to roll out a changed spec
+kubectl -n imsb wait --for=condition=Ready pod/statefulset-darius-cpu-0 --timeout=10m
+kubectl -n imsb exec -it statefulset-darius-cpu-0 -- /bin/bash
+```
+
+This restricts filesystem access to mounted PVC data. It is not an absolute guarantee against container or kernel vulnerabilities, pre-existing hard links to files elsewhere on the PVC, or independent access to network storage services.
+
 To setup a persistent volume claim for the current user, run:
 
 ```bash
