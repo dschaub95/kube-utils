@@ -50,7 +50,7 @@ The workspace is designed to stay up:
 - `updateStrategy: OnDelete`: re-applying the manifest never restarts a running pod. Delete the pod to roll out changes.
 - A watchdog restarts T3 after three failed health checks. If the supervisor itself fails, the container stays up so you can still `exec` into it.
 - Readiness waits only for an HTTP response from T3.
-- `T3_STATE_DIR` (`/epyc/projects/dschaub/.t3-cpu`) on the PVC holds the T3 version, its runtime, and periodic snapshots of T3's userdata and `~/.claude`. They are restored when the container is recreated. A 120 s grace period lets the final snapshot finish.
+- `T3_STATE_DIR` (`/epyc/projects/dschaub/.t3-cpu`) on the PVC holds the T3 version, its runtime, and periodic snapshots of T3's userdata and of `~/.claude`, `~/.codex`, `~/.cursor` and `~/.gemini` (agent transcripts and logins, without caches). They are restored when the container is recreated. A 120 s grace period lets the final snapshot finish.
 
 ```bash
 kubectl apply -f ./kube/latest/statefulset_cpu.yaml
@@ -60,3 +60,20 @@ kubectl -n imsb exec -it statefulset-darius-cpu-0 -- /bin/bash
 ```
 
 This restricts filesystem access to mounted PVC data. It is not an absolute guarantee against container or kernel vulnerabilities, pre-existing hard links to files elsewhere on the PVC, or independent access to network storage services.
+
+### Updating the workspaces
+
+The small, A100 and CPU workspaces all run `workspace-start` with their own `T3_STATE_DIR` (`.t3-small`, `.t3-a100`, `.t3-cpu`).
+
+To update T3 Code in all of them without restarting the pods, run the script below. It installs the latest release, or the version you pass, keeps it across restarts, and rolls a pod back if the new server isn't healthy.
+
+```bash
+./kube/update-t3.sh          # or ./kube/update-t3.sh 0.1.13
+```
+
+The agent CLIs update themselves each time a pod starts. To roll out a changed manifest or a new image, apply it and delete the pod. T3 threads and agent sessions continue after the restart, from the snapshot taken at shutdown:
+
+```bash
+kubectl apply -f ./kube/latest/statefulset_small.yaml
+kubectl -n imsb delete pod statefulset-darius-small-0
+```

@@ -14,7 +14,7 @@ source, destination = map(Path, sys.argv[1:3])
 def snapshot():
     databases = []
     for root, directories, files in os.walk(source):
-        directories[:] = [name for name in directories if name != "logs"]
+        directories[:] = [name for name in directories if name not in {"logs", "cache", "tmp", ".tmp"}]
         relative = Path(root).relative_to(source)
         target = destination / relative
         target.mkdir(parents=True, exist_ok=True)

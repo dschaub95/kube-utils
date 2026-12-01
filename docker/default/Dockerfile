@@ -281,7 +281,7 @@ RUN chmod 755 /usr/local/bin/workspace-start /usr/local/bin/t3-supervisor /usr/l
     && chmod 644 /usr/local/lib/t3-workspace/t3-backup.py
 USER $USERNAME
 # Version a workspace starts with until t3-update records another in $T3_STATE_DIR/t3-version.
-ENV T3_DEFAULT_VERSION=0.1.11
+ENV T3_DEFAULT_VERSION=0.1.13
 ENV TAILSCALE_SOCKET="/home/${USERNAME}/.local/state/tailscale/tailscaled.sock"
 
 # these are necessary when deploying to the kubernetes cluster
