@@ -49,7 +49,7 @@ spec:
             sizeLimit: 2Gi
       containers:
         - name: darius
-          image: human0815/cuda-conda:workspace-test
+          image: human0815/cuda-conda:latest
           imagePullPolicy: Always
           workingDir: /deltabonn6/dschaub
           securityContext:

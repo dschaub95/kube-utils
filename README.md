@@ -41,7 +41,7 @@ kubectl apply -f ./kube/latest/statefulset_small.yaml
 
 ### CPU workspace with restricted PVC access
 
-[`kube/latest/statefulset_cpu.yaml`](kube/latest/statefulset_cpu.yaml) creates a CPU workspace in `imsb` with requests and limits of 16 CPU equivalents and 32 GiB RAM, without requesting a GPU. It uses the `human0815/cuda-conda:workspace-test` image, which ships Codex CLI, Claude Code, Cursor CLI, Antigravity CLI, and T3 Code. The container runs the image's `workspace-start` entrypoint. It updates the CLIs without blocking startup on failures, then supervises `t3 serve` on `127.0.0.1:3773`.
+[`kube/latest/statefulset_cpu.yaml`](kube/latest/statefulset_cpu.yaml) creates a CPU workspace in `imsb` with requests and limits of 16 CPU equivalents and 32 GiB RAM, without requesting a GPU. It uses the `human0815/cuda-conda:latest` image, which ships Codex CLI, Claude Code, Cursor CLI, Antigravity CLI, and T3 Code. The container runs the image's `workspace-start` entrypoint. It updates the CLIs without blocking startup on failures, then supervises `t3 serve` on `127.0.0.1:3773`.
 
 The existing `pvc-deltabonn-6` claim must exist in `imsb`, with a `dschaub` directory accessible to UID `2856` and GID `1735`. The namespace's admission policy requires `nodeSelector.env: imsb`. Only that directory is mounted, using Kubernetes [`subPath`](https://kubernetes.io/docs/concepts/storage/volumes/#using-subpath), at `/deltabonn6/dschaub`, `/deltabonn-6/dschaub`, and `/epyc/projects/dschaub`. The PVC root and other PVCs are not mounted. [Privilege escalation is disabled](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/), capabilities are dropped, and no service-account token is mounted.
 
