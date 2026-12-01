@@ -25,9 +25,10 @@ if [ ! -e "$HOME/.t3/userdata" ]; then
   cp -R --preserve=timestamps "$restore_dir" "$HOME/.t3/userdata"
 fi
 test ! -L "$HOME/.t3/userdata"
-# The agent CLIs keep transcripts, memory and logins in these home folders, and Claude also in ~/.claude.json.
+# The agent CLIs keep transcripts, memory and logins in these home folders (Cursor's login in ~/.config/cursor),
+# and Claude also in ~/.claude.json.
 # Restore without overwriting, skipping per-process runtime state.
-agent_homes=(claude codex cursor gemini)
+agent_homes=(claude codex cursor gemini config/cursor)
 home_snapshot="$state_dir/home-snapshot"
 [ -e "$home_snapshot" ] || [ ! -d "$state_dir/claude-snapshot" ] || mv "$state_dir/claude-snapshot" "$home_snapshot"
 for name in "${agent_homes[@]}"; do
@@ -44,6 +45,11 @@ done
 if [ -f "$home_snapshot/claude.json" ]; then
   cp --update=none --preserve=timestamps "$home_snapshot/claude.json" "$HOME/.claude.json"
 fi
+# The image ships these tools; refresh them after the restore, so their defaults don't shadow restored files,
+# but never block startup on it.
+for tool in codex claude agent agy; do
+  "$tool" update 9>&- || true
+done
 
 if [ ! -x "$t3_dir/t3" ]; then
   t3_archive="t3-$t3_version-linux-x64.tar.gz"
@@ -101,7 +107,7 @@ backup_homes() {
 home_backup_pid=$!
 t3_pid=
 watchdog_pid=
-trap 'trap - TERM INT; kill "$watchdog_pid" "$backup_pid" "$home_backup_pid" 2>/dev/null || true; if [ -n "$t3_pid" ]; then kill "$t3_pid" 2>/dev/null || true; sleep 10; kill -KILL "$t3_pid" 2>/dev/null || true; wait "$t3_pid" || true; fi; python3 "$backup" "$HOME/.t3/userdata" "$state_dir/snapshot" once || true; backup_homes >> "$state_dir/home-backup.log" 2>&1 || true; exit 0' TERM INT
+trap 'trap - TERM INT; pkill -TERM -P "$home_backup_pid" 2>/dev/null || true; kill "$watchdog_pid" "$backup_pid" "$home_backup_pid" 2>/dev/null || true; wait "$backup_pid" "$home_backup_pid" 2>/dev/null || true; if [ -n "$t3_pid" ]; then kill "$t3_pid" 2>/dev/null || true; sleep 10; kill -KILL "$t3_pid" 2>/dev/null || true; wait "$t3_pid" || true; fi; python3 "$backup" "$HOME/.t3/userdata" "$state_dir/snapshot" once || true; backup_homes >> "$state_dir/home-backup.log" 2>&1 || true; exit 0' TERM INT
 while true; do
   t3 serve --host 127.0.0.1 --port 3773 >> "$state_dir/serve.log" 2>&1 9>&- &
   t3_pid=$!

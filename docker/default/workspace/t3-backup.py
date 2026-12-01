@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import shutil
+import signal
 import sqlite3
 import sys
 import tempfile
@@ -8,6 +9,8 @@ import time
 from urllib.parse import quote
 
 os.umask(0o077)
+# Exit through the finally blocks on SIGTERM, so a snapshot stopped at shutdown leaves no temporary files.
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 source, destination = map(Path, sys.argv[1:3])
 
 
@@ -27,13 +30,19 @@ def snapshot():
             if name.endswith(".sqlite"):
                 databases.append((original, copied))
                 continue
-            if copied.exists() and not original.is_symlink():
-                a, b = original.stat(), copied.stat()
-                if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns:
-                    continue
-            temporary = copied.with_name(copied.name + ".backup-tmp")
-            shutil.copy2(original, temporary, follow_symlinks=False)
-            os.replace(temporary, copied)
+            # Agents keep creating and deleting files while this runs; skip the ones that vanish.
+            temporary = copied.with_name(f"{copied.name}.{os.getpid()}.backup-tmp")
+            try:
+                if copied.exists() and not original.is_symlink():
+                    a, b = original.stat(), copied.stat()
+                    if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns:
+                        continue
+                shutil.copy2(original, temporary, follow_symlinks=False)
+                os.replace(temporary, copied)
+            except FileNotFoundError:
+                pass
+            finally:
+                temporary.unlink(missing_ok=True)
     for original, copied in databases:
         with tempfile.NamedTemporaryFile(dir=copied.parent, suffix=".sqlite", delete=False) as file:
             temporary = Path(file.name)
@@ -46,6 +55,9 @@ def snapshot():
                 writer.close()
                 reader.close()
             os.replace(temporary, copied)
+        except sqlite3.OperationalError:
+            if original.exists():
+                raise
         finally:
             temporary.unlink(missing_ok=True)
     (destination / ".complete").touch()
