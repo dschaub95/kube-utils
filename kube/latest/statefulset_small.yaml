@@ -34,7 +34,10 @@ spec:
             medium: Memory
             sizeLimit: 2Gi
         containers:
-        - securityContext: {}
+        - securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command:
           - /bin/bash
           - -c
@@ -96,5 +99,10 @@ spec:
 
         restartPolicy: Always
         schedulerName: default-scheduler
-        securityContext: {}
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 2856
+          runAsGroup: 1735
+          seccompProfile:
+            type: RuntimeDefault
         terminationGracePeriodSeconds: 120 
