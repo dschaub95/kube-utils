@@ -35,19 +35,23 @@ spec:
         containers:
         - securityContext: {}
           command:
-          - sleep
-          - infinity
+          - /bin/bash
+          - -c
+          - |
+            . "$HOME/.nvm/nvm.sh"
+            codex update || true
+            exec sleep infinity
           image: human0815/cuda-conda:latest
           imagePullPolicy: Always
           name: codex
           resources:
             limits:
-              memory: 64Gi
-              nvidia.com/gpu: "1"
+              memory: 40Gi
+              nvidia.com/gpu: "2"
             requests:
-              cpu: "32"
-              memory: 64Gi
-              nvidia.com/gpu: "1"
+              cpu: "16"
+              memory: 40Gi
+              nvidia.com/gpu: "2"
           volumeMounts:
           - mountPath: /poweredge
             name: volume-poweredge
@@ -73,7 +77,7 @@ spec:
         preemptionPolicy: PreemptLowerPriority
         priority: 0
         nodeSelector:
-          kubernetes.io/hostname: volta
+          kubernetes.io/hostname: deltabonn-6
         restartPolicy: Always
         schedulerName: default-scheduler
         securityContext: {}
