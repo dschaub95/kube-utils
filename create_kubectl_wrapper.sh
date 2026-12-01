@@ -6,11 +6,14 @@ cat > ~/bin/kubectl <<'EOF'
 #!/bin/bash
 REAL_KUBECTL="${REAL_KUBECTL:-/usr/local/bin/kubectl}"
 
-case "$*" in
-  "get namespaces" | "get namespace" | "get ns" | \
-  "get namespaces -o json" | "get namespace -o json" | "get ns -o json" | \
-  "get namespaces --output=json" | "get namespace --output=json" | "get ns --output=json")
-    cat <<'JSON'
+json_list=false
+if [[ "$1" == get && "$2" =~ ^(ns|namespace|namespaces)$ ]]; then
+  case "${*:3}" in
+    "" | "-o json" | "-ojson" | "-o=json" | "--output json" | "--output=json") json_list=true ;;
+  esac
+fi
+if $json_list; then
+  cat <<'JSON'
 {
   "apiVersion": "v1",
   "kind": "NamespaceList",
@@ -21,9 +24,8 @@ case "$*" in
   ]
 }
 JSON
-    exit 0
-    ;;
-esac
+  exit 0
+fi
 
 exec "$REAL_KUBECTL" "$@"
 EOF
