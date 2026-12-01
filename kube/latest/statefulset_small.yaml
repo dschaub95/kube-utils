@@ -2,20 +2,22 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     labels:
-      app: darius
+      app: darius-small
     # name: statefulset-darius-puma
     name: statefulset-darius-small
     namespace: imsb
 spec:
-    serviceName: darius
+    serviceName: darius-small
     replicas: 1
+    updateStrategy:
+      type: OnDelete
     selector:
       matchLabels:
-        app: darius
+        app: darius-small
     template:
       metadata:
         labels:
-          app: darius
+          app: darius-small
       spec:
         volumes:
         - name: volume-poweredge
@@ -27,9 +29,6 @@ spec:
         - name: volume-epyc
           persistentVolumeClaim:
             claimName: pvc-imsb-bonn-epyc
-        - name: darius-fc
-          persistentVolumeClaim:
-            claimName: pvc-fc-darius
         - name: dshm
           emptyDir:
             medium: Memory
@@ -37,18 +36,42 @@ spec:
         containers:
         - securityContext: {}
           command:
-          - sleep
-          - infinity
+          - /bin/bash
+          - -c
+          - |
+            . "$HOME/.nvm/nvm.sh"
+            export PATH="$HOME/.local/bin:$PATH"
+            codex update || true
+            curl -fsSL https://claude.ai/install.sh | bash || true
+            curl -fsS https://cursor.com/install | bash || true
+
+            # start.sh on the PVC owns T3's version, restore and backups.
+            # If it fails, keep the container up so the pod can still be exec'd into.
+            /epyc/projects/dschaub/.t3-small/start.sh &
+            supervisor_pid=$!
+            trap 'kill -TERM "$supervisor_pid" 2>/dev/null; wait "$supervisor_pid"; exit 0' TERM INT
+            wait "$supervisor_pid" || echo "start.sh exited with status $?; T3 is down" >&2
+            sleep infinity &
+            wait $!
+
           image: human0815/cuda-conda:latest
           imagePullPolicy: Always
           name: darius
+          readinessProbe:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - curl --noproxy '*' -fsS --max-time 5 -o /dev/null http://127.0.0.1:3773/
+            periodSeconds: 10
+            timeoutSeconds: 6
           resources:
             limits:
-              memory: 128Gi
+              memory: 32Gi
               nvidia.com/gpu: "1"
             requests:
-              cpu: "64"
-              memory: 128Gi
+              cpu: "16"
+              memory: 32Gi
               nvidia.com/gpu: "1"
           volumeMounts:
           - mountPath: /poweredge
@@ -60,8 +83,6 @@ spec:
           - mountPath: /epyc/projects/dschaub
             name: volume-deltabonn-6
             subPath: dschaub
-          - mountPath: /epyc/projects/dschaub/method-projects
-            name: darius-fc
           - mountPath: /bonn-epyc
             name: volume-epyc
           - mountPath: /dev/shm
@@ -70,15 +91,10 @@ spec:
         enableServiceLinks: true
         preemptionPolicy: PreemptLowerPriority
         priority: 0
-        # Optional GPU pin (replace nodeSelector below with a mapping):
-        # nodeSelector: {}
         nodeSelector:
-          kubernetes.io/hostname: lion
-          # kubernetes.io/hostname: puma
-          # nvidia.com/gpu.product: NVIDIA-A100-SXM4-40GB
-          # nvidia.com/gpu.product: NVIDIA-H100-PCIe
+          env: imsb
 
         restartPolicy: Always
         schedulerName: default-scheduler
         securityContext: {}
-        terminationGracePeriodSeconds: 30 
+        terminationGracePeriodSeconds: 120 
