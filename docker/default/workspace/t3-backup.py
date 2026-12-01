@@ -64,9 +64,10 @@ def snapshot():
                 writer.close()
                 reader.close()
             os.replace(temporary, copied)
-        except sqlite3.OperationalError:
+        except sqlite3.Error as error:
+            # A vanished or exclusively locked database keeps its previous snapshot instead of failing the whole run.
             if original.exists():
-                raise
+                print("skipped", original, type(error).__name__, error, file=sys.stderr, flush=True)
         finally:
             temporary.unlink(missing_ok=True)
     (destination / ".complete").touch()
