@@ -45,12 +45,13 @@ def snapshot():
                     a, b = original.stat(), copied.stat()
                     if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns:
                         continue
-                shutil.copy2(original, temporary, follow_symlinks=False)
-                os.replace(temporary, copied)
+                try:
+                    shutil.copy2(original, temporary, follow_symlinks=False)
+                    os.replace(temporary, copied)
+                finally:
+                    temporary.unlink(missing_ok=True)
             except FileNotFoundError:
                 pass
-            finally:
-                temporary.unlink(missing_ok=True)
     for original, copied in databases:
         with tempfile.NamedTemporaryFile(dir=copied.parent, suffix=".sqlite", delete=False) as file:
             temporary = Path(file.name)
