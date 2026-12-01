@@ -6,6 +6,7 @@ set -uo pipefail
 version="${1:-latest}"
 workspaces=(imsb/statefulset-darius-cpu-0 imsb/statefulset-darius-small-0 imsb-a100/statefulset-darius-a100-0)
 declare -A log_start
+status=0
 
 for workspace in "${workspaces[@]}"; do
   # Print the log's length before starting, so the result below only reads this run's lines.
@@ -16,6 +17,7 @@ for workspace in "${workspaces[@]}"; do
     echo "$workspace: update to $version started"
   else
     echo "$workspace: could not start the update" >&2
+    status=1
     unset "log_start[$workspace]"
   fi
 done
@@ -25,5 +27,6 @@ for workspace in "${!log_start[@]}"; do
   kubectl -n "${workspace%/*}" exec "${workspace#*/}" -- bash -c '
     sleep 5
     while pgrep -f "[b]in/t3-update" > /dev/null; do sleep 5; done
-    tail -n +"$(($1 + 1))" "$T3_STATE_DIR/update.log" | tail -1' _ "${log_start[$workspace]}" | sed "s|^|$workspace: |"
+    tail -n +"$(($1 + 1))" "$T3_STATE_DIR/update.log" | tail -1' _ "${log_start[$workspace]}" | sed "s|^|$workspace: |" || status=1
 done
+exit "$status"
