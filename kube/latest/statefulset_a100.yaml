@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    labels:
+      app: darius
+    # name: statefulset-darius-puma
+    name: statefulset-darius-a100
+    namespace: imsb-a100
+spec:
+    serviceName: darius
+    replicas: 1
+    updateStrategy:
+      type: OnDelete
+    selector:
+      matchLabels:
+        app: darius
+    template:
+      metadata:
+        labels:
+          app: darius
+      spec:
+        volumes:
+        - name: volume-deltabonn-6
+          persistentVolumeClaim:
+            claimName: pvc-deltabonn-6
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+        containers:
+        - securityContext: {}
+          command:
+          - /bin/bash
+          - -c
+          - |
+            . "$HOME/.nvm/nvm.sh"
+            export PATH="$HOME/.local/bin:$PATH"
+            codex update || true
+            curl -fsSL https://claude.ai/install.sh | bash || true
+            curl -fsS https://cursor.com/install | bash || true
+
+            # start.sh on the PVC owns T3's version, restore and backups.
+            # If it fails, keep the container up so the pod can still be exec'd into.
+            /epyc/projects/dschaub/.t3-a100/start.sh &
+            supervisor_pid=$!
+            trap 'kill -TERM "$supervisor_pid" 2>/dev/null; wait "$supervisor_pid"; exit 0' TERM INT
+            wait "$supervisor_pid" || echo "start.sh exited with status $?; T3 is down" >&2
+            sleep infinity &
+            wait $!
+
+          image: human0815/cuda-conda:latest
+          imagePullPolicy: Always
+          name: darius
+          readinessProbe:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - curl --noproxy '*' -fsS --max-time 5 -o /dev/null http://127.0.0.1:3773/
+            periodSeconds: 10
+            timeoutSeconds: 6
+          resources:
+            limits:
+              memory: 64Gi
+              nvidia.com/gpu: "1"
+            requests:
+              cpu: "32"
+              memory: 64Gi
+              nvidia.com/gpu: "1"
+          volumeMounts:
+          - mountPath: /deltabonn-6
+            name: volume-deltabonn-6
+          - mountPath: /epyc/projects/dschaub
+            name: volume-deltabonn-6
+            subPath: dschaub
+          - mountPath: /dev/shm
+            name: dshm
+        dnsPolicy: ClusterFirst
+        enableServiceLinks: true
+        preemptionPolicy: PreemptLowerPriority
+        priority: 0
+        nodeSelector:
+          env: baiome
+
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 120 
