@@ -25,7 +25,9 @@ def is_sqlite(path):
 def snapshot():
     databases = []
     for root, directories, files in os.walk(source):
-        directories[:] = [name for name in directories if name not in {"logs", "cache", "tmp", ".tmp"}]
+        # Skip runtime folders only at the top: tools keep real state in nested folders with these names.
+        if Path(root) == source:
+            directories[:] = [name for name in directories if name not in {"logs", "cache", "tmp", ".tmp"}]
         relative = Path(root).relative_to(source)
         target = destination / relative
         target.mkdir(parents=True, exist_ok=True)
