@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    labels:
+      app: darius
+    name: statefulset-darius
+    namespace: rhino
+spec:
+    serviceName: ""
+    replicas: 1
+    selector:
+      matchLabels:
+        app: darius
+    template:
+      metadata:
+        labels:
+          app: darius
+      spec:
+        hostname: darius-pod
+        securityContext:
+            runAsNonRoot: true
+            runAsUser: 2856
+            runAsGroup: 1735
+            seccompProfile:
+                type: RuntimeDefault
+        volumes:
+        - name: rhino-volume-shared
+          persistentVolumeClaim:
+            claimName: pvc-rhino-shared
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+        containers:
+        - name: darius
+          image: human0815/cuda-conda:latest
+          imagePullPolicy: Always
+          command:
+          - /bin/bash
+          - -c
+          - |
+            . "$HOME/.nvm/nvm.sh"
+            codex update || true
+            exec sleep infinity
+          env:
+          - name: HOME
+            value: /home/dschaub
+          envFrom:
+          - configMapRef:
+              name: proxy-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            limits:
+              memory: 48Gi
+              nvidia.com/mig-1g.35gb: "1"
+            requests:
+              cpu: "8"
+              memory: 48Gi
+              nvidia.com/mig-1g.35gb: "1"
+          volumeMounts:
+          - name: rhino-volume-shared
+            mountPath: /users/dschaub
+            subPath: users/dschaub
+          - name: rhino-volume-shared
+            mountPath: /data/
+            readOnly: true
+          - mountPath: /dev/shm
+            name: dshm
+        dnsPolicy: ClusterFirst
+        enableServiceLinks: true
+        preemptionPolicy: PreemptLowerPriority
+        priority: 0
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        terminationGracePeriodSeconds: 0

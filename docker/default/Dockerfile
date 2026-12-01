@@ -208,7 +208,7 @@ npm install -g @openai/codex
 grep -q nvm.sh "$HOME/.bashrc" || echo '[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"' >> "$HOME/.bashrc"
 EOF
 
-# Claude Code, Cursor and Antigravity CLIs; workspace-start updates them, like codex, on each start.
+# Claude Code, Cursor and Antigravity CLIs; t3-supervisor updates them, like codex, on each start after restoring their homes.
 RUN curl -fsSL https://claude.ai/install.sh | bash \
     && curl -fsS https://cursor.com/install | bash \
     && curl -fsSL https://antigravity.google/cli/install.sh | bash
@@ -281,7 +281,7 @@ RUN chmod 755 /usr/local/bin/workspace-start /usr/local/bin/t3-supervisor /usr/l
     && chmod 644 /usr/local/lib/t3-workspace/t3-backup.py
 USER $USERNAME
 # Version a workspace starts with until t3-update records another in $T3_STATE_DIR/t3-version.
-ENV T3_DEFAULT_VERSION=0.1.11
+ENV T3_DEFAULT_VERSION=0.1.13
 ENV TAILSCALE_SOCKET="/home/${USERNAME}/.local/state/tailscale/tailscaled.sock"
 
 # these are necessary when deploying to the kubernetes cluster

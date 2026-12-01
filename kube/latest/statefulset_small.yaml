@@ -2,20 +2,22 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     labels:
-      app: darius
+      app: darius-small
     # name: statefulset-darius-puma
     name: statefulset-darius-small
     namespace: imsb
 spec:
-    serviceName: darius
+    serviceName: darius-small
     replicas: 1
+    updateStrategy:
+      type: OnDelete
     selector:
       matchLabels:
-        app: darius
+        app: darius-small
     template:
       metadata:
         labels:
-          app: darius
+          app: darius-small
       spec:
         volumes:
         - name: volume-poweredge
@@ -27,41 +29,48 @@ spec:
         - name: volume-epyc
           persistentVolumeClaim:
             claimName: pvc-imsb-bonn-epyc
-        - name: darius-fc
-          persistentVolumeClaim:
-            claimName: pvc-fc-darius
         - name: dshm
           emptyDir:
             medium: Memory
             sizeLimit: 2Gi
         containers:
-        - securityContext: {}
+        - securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+          - name: T3_STATE_DIR
+            value: /epyc/projects/dschaub/.t3-small
+          # The image's entrypoint updates the CLIs and supervises T3 with snapshots in T3_STATE_DIR.
           command:
-          - sleep
-          - infinity
+          - workspace-start
           image: human0815/cuda-conda:latest
           imagePullPolicy: Always
           name: darius
+          readinessProbe:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - curl --noproxy '*' -fsS --max-time 5 -o /dev/null http://127.0.0.1:3773/
+            periodSeconds: 10
+            timeoutSeconds: 6
           resources:
             limits:
-              memory: 128Gi
+              memory: 32Gi
               nvidia.com/gpu: "1"
             requests:
-              cpu: "64"
-              memory: 128Gi
+              cpu: "16"
+              memory: 32Gi
               nvidia.com/gpu: "1"
           volumeMounts:
           - mountPath: /poweredge
             name: volume-poweredge
-            subPath: .
           - mountPath: /deltabonn-6
             name: volume-deltabonn-6
-            subPath: .
           - mountPath: /epyc/projects/dschaub
             name: volume-deltabonn-6
             subPath: dschaub
-          - mountPath: /epyc/projects/dschaub/method-projects
-            name: darius-fc
           - mountPath: /bonn-epyc
             name: volume-epyc
           - mountPath: /dev/shm
@@ -70,15 +79,15 @@ spec:
         enableServiceLinks: true
         preemptionPolicy: PreemptLowerPriority
         priority: 0
-        # Optional GPU pin (replace nodeSelector below with a mapping):
-        # nodeSelector: {}
         nodeSelector:
-          kubernetes.io/hostname: lion
-          # kubernetes.io/hostname: puma
-          # nvidia.com/gpu.product: NVIDIA-A100-SXM4-40GB
-          # nvidia.com/gpu.product: NVIDIA-H100-PCIe
+          env: imsb
 
         restartPolicy: Always
         schedulerName: default-scheduler
-        securityContext: {}
-        terminationGracePeriodSeconds: 30 
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 2856
+          runAsGroup: 1735
+          seccompProfile:
+            type: RuntimeDefault
+        terminationGracePeriodSeconds: 120 

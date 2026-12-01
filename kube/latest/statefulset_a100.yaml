@@ -2,44 +2,52 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
     labels:
-      app: codex
-    name: statefulset-codex
-    namespace: imsb
+      app: darius
+    name: statefulset-darius-a100
+    namespace: imsb-a100
 spec:
-    serviceName: codex
+    serviceName: darius
     replicas: 1
+    updateStrategy:
+      type: OnDelete
     selector:
       matchLabels:
-        app: codex
+        app: darius
     template:
       metadata:
         labels:
-          app: codex
+          app: darius
       spec:
         volumes:
-        - name: volume-poweredge
-          persistentVolumeClaim:
-            claimName: pvc-imsb-bonn-pe940
         - name: volume-deltabonn-6
           persistentVolumeClaim:
             claimName: pvc-deltabonn-6
-        - name: volume-epyc
-          persistentVolumeClaim:
-            claimName: pvc-imsb-bonn-epyc
-        - name: workspace
-          emptyDir: {}
         - name: dshm
           emptyDir:
             medium: Memory
             sizeLimit: 2Gi
         containers:
-        - securityContext: {}
+        - securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+          - name: T3_STATE_DIR
+            value: /epyc/projects/dschaub/.t3-a100
+          # The image's entrypoint updates the CLIs and supervises T3 with snapshots in T3_STATE_DIR.
           command:
-          - sleep
-          - infinity
+          - workspace-start
           image: human0815/cuda-conda:latest
           imagePullPolicy: Always
-          name: codex
+          name: darius
+          readinessProbe:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - curl --noproxy '*' -fsS --max-time 5 -o /dev/null http://127.0.0.1:3773/
+            periodSeconds: 10
+            timeoutSeconds: 6
           resources:
             limits:
               memory: 64Gi
@@ -49,23 +57,11 @@ spec:
               memory: 64Gi
               nvidia.com/gpu: "1"
           volumeMounts:
-          - mountPath: /poweredge
-            name: volume-poweredge
-            subPath: .
-            readOnly: true
           - mountPath: /deltabonn-6
             name: volume-deltabonn-6
-            subPath: .
-            readOnly: true
           - mountPath: /epyc/projects/dschaub
             name: volume-deltabonn-6
             subPath: dschaub
-            readOnly: true
-          - mountPath: /bonn-epyc
-            name: volume-epyc
-            readOnly: true
-          - mountPath: /workspace
-            name: workspace
           - mountPath: /dev/shm
             name: dshm
         dnsPolicy: ClusterFirst
@@ -73,8 +69,14 @@ spec:
         preemptionPolicy: PreemptLowerPriority
         priority: 0
         nodeSelector:
-          kubernetes.io/hostname: volta
+          env: baiome
+
         restartPolicy: Always
         schedulerName: default-scheduler
-        securityContext: {}
-        terminationGracePeriodSeconds: 30
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 2856
+          runAsGroup: 1735
+          seccompProfile:
+            type: RuntimeDefault
+        terminationGracePeriodSeconds: 120

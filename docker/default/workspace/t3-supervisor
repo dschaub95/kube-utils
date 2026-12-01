@@ -1,6 +1,6 @@
 #!/bin/bash
 # Supervise `t3 serve` for one workspace. Everything that must survive the container lives in $T3_STATE_DIR on the PVC:
-# the T3 version (t3-version), downloaded runtimes, and snapshots of T3's userdata and ~/.claude.
+# the T3 version (t3-version), downloaded runtimes, and snapshots of T3's userdata and the agent CLIs' home folders.
 . "$HOME/.nvm/nvm.sh"
 export PATH="$HOME/.local/bin:$PATH"
 # Never pass a launching shell's UV_PROJECT_ENVIRONMENT on to T3 and its agents; ~/.bashrc's uv() sets it per call
@@ -25,20 +25,31 @@ if [ ! -e "$HOME/.t3/userdata" ]; then
   cp -R --preserve=timestamps "$restore_dir" "$HOME/.t3/userdata"
 fi
 test ! -L "$HOME/.t3/userdata"
-# Claude Code keeps its transcripts, memory and login in ~/.claude and ~/.claude.json.
+# The agent CLIs keep transcripts, memory and logins in these home folders (Cursor's login in ~/.config/cursor),
+# and Claude also in ~/.claude.json.
 # Restore without overwriting, skipping per-process runtime state.
-claude_snapshot="$state_dir/claude-snapshot"
-if [ -f "$claude_snapshot/claude/.complete" ]; then
-  mkdir -p "$HOME/.claude"
-  for entry in "$claude_snapshot/claude"/* "$claude_snapshot/claude"/.[!.]*; do
+agent_homes=(claude codex cursor gemini config/cursor)
+home_snapshot="$state_dir/home-snapshot"
+[ -e "$home_snapshot" ] || [ ! -d "$state_dir/claude-snapshot" ] || mv "$state_dir/claude-snapshot" "$home_snapshot"
+for name in "${agent_homes[@]}"; do
+  [ -f "$home_snapshot/$name/.complete" ] || continue
+  mkdir -p "$HOME/.$name"
+  for entry in "$home_snapshot/$name"/* "$home_snapshot/$name"/.[!.]*; do
     [ -e "$entry" ] || continue
-    case "${entry##*/}" in .complete|sessions|session-env|ide|shell-snapshots) continue ;; esac
-    cp -R --update=none --preserve=timestamps "$entry" "$HOME/.claude/"
+    case "$name/${entry##*/}" in
+      */.complete|*.lock|claude/sessions|claude/session-env|claude/ide|claude/shell-snapshots|codex/shell_snapshots|codex/thread-writer-locks) continue ;;
+    esac
+    cp -R --update=none --preserve=timestamps "$entry" "$HOME/.$name/"
   done
-  if [ -f "$claude_snapshot/claude.json" ]; then
-    cp --update=none --preserve=timestamps "$claude_snapshot/claude.json" "$HOME/.claude.json"
-  fi
+done
+if [ -f "$home_snapshot/claude.json" ]; then
+  cp --update=none --preserve=timestamps "$home_snapshot/claude.json" "$HOME/.claude.json"
 fi
+# The image ships these tools; refresh them after the restore, so their defaults don't shadow restored files,
+# but never block startup on it.
+for tool in codex claude agent agy; do
+  timeout -k 10 120 "$tool" update 9>&- </dev/null || true
+done
 
 if [ ! -x "$t3_dir/t3" ]; then
   t3_archive="t3-$t3_version-linux-x64.tar.gz"
@@ -74,24 +85,29 @@ fi
 
 python3 "$backup" "$HOME/.t3/userdata" "$state_dir/snapshot" loop >> "$state_dir/backup.log" 2>&1 9>&- &
 backup_pid=$!
-backup_claude() {
-  [ -d "$HOME/.claude" ] || return 0
-  python3 "$backup" "$HOME/.claude" "$claude_snapshot/claude" once
+backup_homes() {
+  local name failed=0
+  mkdir -p "$home_snapshot"
+  for name in "${agent_homes[@]}"; do
+    [ -d "$HOME/.$name" ] || continue
+    python3 "$backup" "$HOME/.$name" "$home_snapshot/$name" once || failed=1
+  done
   if [ -f "$HOME/.claude.json" ]; then
-    cp --preserve=timestamps "$HOME/.claude.json" "$claude_snapshot/claude.json.tmp"
-    mv "$claude_snapshot/claude.json.tmp" "$claude_snapshot/claude.json"
+    cp --preserve=timestamps "$HOME/.claude.json" "$home_snapshot/claude.json.tmp" \
+      && mv "$home_snapshot/claude.json.tmp" "$home_snapshot/claude.json" || failed=1
   fi
+  return "$failed"
 }
 (
   while true; do
     sleep 300
-    backup_claude || echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) Claude snapshot failed"
+    backup_homes || echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) agent home snapshot failed"
   done
-) >> "$state_dir/claude-backup.log" 2>&1 9>&- &
-claude_backup_pid=$!
+) >> "$state_dir/home-backup.log" 2>&1 9>&- &
+home_backup_pid=$!
 t3_pid=
 watchdog_pid=
-trap 'trap - TERM INT; kill "$watchdog_pid" "$backup_pid" "$claude_backup_pid" 2>/dev/null || true; if [ -n "$t3_pid" ]; then kill "$t3_pid" 2>/dev/null || true; sleep 10; kill -KILL "$t3_pid" 2>/dev/null || true; wait "$t3_pid" || true; fi; python3 "$backup" "$HOME/.t3/userdata" "$state_dir/snapshot" once || true; backup_claude >> "$state_dir/claude-backup.log" 2>&1 || true; exit 0' TERM INT
+trap 'trap - TERM INT; pkill -TERM -P "$home_backup_pid" 2>/dev/null || true; kill "$watchdog_pid" "$backup_pid" "$home_backup_pid" 2>/dev/null || true; wait "$backup_pid" "$home_backup_pid" 2>/dev/null || true; if [ -n "$t3_pid" ]; then kill "$t3_pid" 2>/dev/null || true; sleep 10; kill -KILL "$t3_pid" 2>/dev/null || true; wait "$t3_pid" || true; fi; python3 "$backup" "$HOME/.t3/userdata" "$state_dir/snapshot" once || true; backup_homes >> "$state_dir/home-backup.log" 2>&1 || true; exit 0' TERM INT
 while true; do
   t3 serve --host 127.0.0.1 --port 3773 >> "$state_dir/serve.log" 2>&1 9>&- &
   t3_pid=$!

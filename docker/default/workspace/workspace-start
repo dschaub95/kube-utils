@@ -5,11 +5,6 @@
 # If T3 fails, the container stays up so the pod can still be exec'd into.
 . "$HOME/.nvm/nvm.sh"
 export PATH="$HOME/.local/bin:$PATH"
-# The image ships these tools; refresh them, but never block startup on it.
-codex update || true
-claude update || true
-agent update || true
-agy update || true
 
 if [ -n "${TAILSCALE_STATE_DIR:-}" ]; then
   mkdir -p -m 700 "$TAILSCALE_STATE_DIR" "${TAILSCALE_SOCKET%/*}"
