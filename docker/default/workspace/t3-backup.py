@@ -14,6 +14,14 @@ signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 source, destination = map(Path, sys.argv[1:3])
 
 
+def is_sqlite(path):
+    try:
+        with open(path, "rb") as file:
+            return file.read(16) == b"SQLite format 3\0"
+    except OSError:
+        return False
+
+
 def snapshot():
     databases = []
     for root, directories, files in os.walk(source):
@@ -27,7 +35,7 @@ def snapshot():
             # T3 holds this empty ownership-lock database exclusively for its lifetime.
             if name == "server-owner.sqlite" or name.endswith(("-wal", "-shm", "-journal")):
                 continue
-            if name.endswith(".sqlite"):
+            if is_sqlite(original):
                 databases.append((original, copied))
                 continue
             # Agents keep creating and deleting files while this runs; skip the ones that vanish.
