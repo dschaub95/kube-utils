@@ -3,7 +3,6 @@ kind: StatefulSet
 metadata:
     labels:
       app: darius
-    # name: statefulset-darius-puma
     name: statefulset-darius-a100
     namespace: imsb-a100
 spec:
