@@ -56,10 +56,14 @@ def snapshot():
         with tempfile.NamedTemporaryFile(dir=copied.parent, suffix=".sqlite", delete=False) as file:
             temporary = Path(file.name)
         try:
-            reader = sqlite3.connect("file:" + quote(str(original)) + "?mode=ro", uri=True)
+            reader = sqlite3.connect("file:" + quote(str(original)) + "?mode=ro", uri=True, timeout=5, isolation_level=None)
             writer = sqlite3.connect(temporary)
             try:
-                reader.backup(writer, pages=1024, sleep=0.05)
+                # Hold a read transaction, so a locked database fails within the timeout instead of the backup
+                # retrying forever, and writers can't interrupt the copy.
+                reader.execute("BEGIN")
+                reader.execute("SELECT count(*) FROM sqlite_master").fetchone()
+                reader.backup(writer)
             finally:
                 writer.close()
                 reader.close()
