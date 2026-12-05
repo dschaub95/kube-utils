@@ -50,12 +50,16 @@ def snapshot():
             # Agents keep creating and deleting files while this runs; skip the ones that vanish.
             temporary = copied.with_name(f"{copied.name}.{os.getpid()}.backup-tmp")
             try:
-                if copied.exists() and not original.is_symlink():
+                # is_file, so a saved folder never passes as unchanged.
+                if copied.is_file() and not original.is_symlink():
                     a, b = original.stat(), copied.stat()
                     if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns:
                         continue
                 try:
                     shutil.copy2(original, temporary, follow_symlinks=False)
+                    # os.replace can't overwrite a folder, which the source may have turned into a link or file.
+                    if copied.is_dir() and not copied.is_symlink():
+                        shutil.rmtree(copied)
                     os.replace(temporary, copied)
                 finally:
                     temporary.unlink(missing_ok=True)
