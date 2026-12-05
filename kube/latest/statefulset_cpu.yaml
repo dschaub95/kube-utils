@@ -88,7 +88,7 @@ spec:
             - name: volume-deltabonn-6
               mountPath: /deltabonn6/dschaub
               subPath: dschaub
-            # Same subdirectory at /epyc/projects/dschaub (holds T3_STATE_DIR) and /deltabonn-6/dschaub (t3-supervisor reads tools/ from there).
+            # Same subdirectory at /epyc/projects/dschaub (holds T3_STATE_DIR and TAILSCALE_STATE_DIR) and /deltabonn-6/dschaub (t3-supervisor reads tools/ from there).
             - name: volume-deltabonn-6
               mountPath: /epyc/projects/dschaub
               subPath: dschaub
