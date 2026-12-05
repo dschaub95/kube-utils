@@ -93,7 +93,7 @@ RUN install -d /usr/share/postgresql-common/pgdg \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
     && apt-get install -y postgresql-18 \
-    && if pg_lsclusters -h | grep -q '^18 main '; then pg_dropcluster --stop 18 main; fi \
+    && pg_dropcluster --stop 18 main \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="${PATH}:/usr/lib/postgresql/18/bin"
