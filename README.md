@@ -50,6 +50,7 @@ The workspace is designed to stay up:
 - `updateStrategy: OnDelete`: re-applying the manifest never restarts a running pod. Delete the pod to roll out changes.
 - A watchdog restarts T3 after three failed health checks. If the supervisor itself fails, the container stays up so you can still `exec` into it.
 - Readiness waits only for an HTTP response from T3.
+- `TAILSCALE_STATE_DIR` (`/epyc/projects/dschaub/.tailscale-cpu`) on the PVC makes `workspace-start` run `tailscaled` in userspace mode and keeps its login and `tailscale serve` config across restarts. Log in once with `tailscale up` inside the pod.
 - `T3_STATE_DIR` (`/epyc/projects/dschaub/.t3-cpu`) on the PVC holds the T3 version, its runtime, and periodic snapshots of T3's userdata and of `~/.claude`, `~/.claude.json`, `~/.codex`, `~/.cursor`, `~/.config/cursor` and `~/.gemini` (agent transcripts and logins, without caches). They are restored when the container is recreated. A 120 s grace period lets the final snapshot finish.
 
 ```bash

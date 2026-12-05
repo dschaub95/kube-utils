@@ -62,8 +62,10 @@ spec:
               value: /home/dschaub
             - name: T3_STATE_DIR
               value: /epyc/projects/dschaub/.t3-cpu
-          # The image's entrypoint runs T3 with snapshots on the PVC. TAILSCALE_STATE_DIR is unset, so no tailscaled;
-          # connect with kubectl port-forward.
+            - name: TAILSCALE_STATE_DIR
+              value: /epyc/projects/dschaub/.tailscale-cpu
+          # The image's entrypoint runs T3 with snapshots on the PVC and tailscaled in userspace mode, its login and
+          # Serve config kept in TAILSCALE_STATE_DIR.
           command:
             - workspace-start
           readinessProbe:
@@ -86,7 +88,7 @@ spec:
             - name: volume-deltabonn-6
               mountPath: /deltabonn6/dschaub
               subPath: dschaub
-            # Same subdirectory at /epyc/projects/dschaub (holds T3_STATE_DIR) and /deltabonn-6/dschaub (t3-supervisor reads tools/ from there).
+            # Same subdirectory at /epyc/projects/dschaub (holds T3_STATE_DIR and TAILSCALE_STATE_DIR) and /deltabonn-6/dschaub (t3-supervisor reads tools/ from there).
             - name: volume-deltabonn-6
               mountPath: /epyc/projects/dschaub
               subPath: dschaub
