@@ -81,12 +81,22 @@ RUN apt-get update && \
     software-properties-common \
     bubblewrap \
     pandoc \
-    postgresql \
     openjdk-21-jre-headless \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
-# PostgreSQL server tools (initdb, pg_ctl, postgres) for a user-owned dev cluster on a persistent volume.
-ENV PATH="${PATH}:/usr/lib/postgresql/16/bin"
+# PostgreSQL 18 from the PostgreSQL apt repository, matching the version projects run in CI. Only the server tools
+# (initdb, pg_ctl, postgres) are used, for user-owned dev clusters; the package's default cluster is dropped.
+RUN install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+        -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y postgresql-18 \
+    && if pg_lsclusters -h | grep -q '^18 main '; then pg_dropcluster --stop 18 main; fi \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+ENV PATH="${PATH}:/usr/lib/postgresql/18/bin"
 
 # Tailscale from its official apt repository; workspace-start runs tailscaled in userspace mode as the user.
 RUN curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg \
