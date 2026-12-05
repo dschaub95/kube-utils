@@ -13,11 +13,12 @@ if [ -n "${TAILSCALE_STATE_DIR:-}" ]; then
     echo 'tailscaled exited; restarting in 5 seconds' >&2
     sleep 5
   done &
+  tailscale_loop_pid=$!
 fi
 
 t3-supervisor &
 supervisor_pid=$!
-trap 'kill -TERM "$supervisor_pid" 2>/dev/null; wait "$supervisor_pid"; pkill -TERM -x tailscaled; exit 0' TERM INT
+trap 'kill -TERM "$supervisor_pid" 2>/dev/null; wait "$supervisor_pid"; kill "${tailscale_loop_pid:-}" 2>/dev/null; pkill -TERM -x tailscaled; while pgrep -x tailscaled >/dev/null; do sleep 0.2; done; exit 0' TERM INT
 wait "$supervisor_pid" || echo "t3-supervisor exited with status $?; T3 is down" >&2
 sleep infinity &
 wait $!
