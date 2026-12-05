@@ -31,7 +31,10 @@ def snapshot():
         relative = Path(root).relative_to(source)
         target = destination / relative
         target.mkdir(parents=True, exist_ok=True)
-        for name in files:
+        # os.walk lists a symlink to a folder under directories and doesn't descend into it; copy it as a link,
+        # like symlinks to files, so links such as ~/.claude/skills/<name> survive a restore.
+        links = [name for name in directories if (Path(root) / name).is_symlink()]
+        for name in files + links:
             original = Path(root) / name
             copied = target / name
             # T3 holds this empty ownership-lock database exclusively for its lifetime.
