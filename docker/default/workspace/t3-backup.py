@@ -30,6 +30,10 @@ def snapshot():
             directories[:] = [name for name in directories if name not in {"logs", "cache", "tmp", ".tmp"}]
         relative = Path(root).relative_to(source)
         target = destination / relative
+        # A saved link or file may now be a real folder in the source: replace it, so mkdir doesn't fail or write
+        # through the link. Never unlink the destination root itself.
+        if relative != Path(".") and (target.is_symlink() or target.is_file()):
+            target.unlink()
         target.mkdir(parents=True, exist_ok=True)
         # os.walk lists a symlink to a folder under directories and doesn't descend into it; copy it as a link,
         # like symlinks to files, so links such as ~/.claude/skills/<name> survive a restore.
