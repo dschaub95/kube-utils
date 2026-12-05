@@ -30,8 +30,15 @@ def snapshot():
             directories[:] = [name for name in directories if name not in {"logs", "cache", "tmp", ".tmp"}]
         relative = Path(root).relative_to(source)
         target = destination / relative
+        # A saved link or file may now be a real folder in the source: replace it, so mkdir doesn't fail or write
+        # through the link. Never unlink the destination root itself.
+        if relative != Path(".") and (target.is_symlink() or target.is_file()):
+            target.unlink()
         target.mkdir(parents=True, exist_ok=True)
-        for name in files:
+        # os.walk lists a symlink to a folder under directories and doesn't descend into it; copy it as a link,
+        # like symlinks to files, so links such as ~/.claude/skills/<name> survive a restore.
+        links = [name for name in directories if (Path(root) / name).is_symlink()]
+        for name in files + links:
             original = Path(root) / name
             copied = target / name
             # T3 holds this empty ownership-lock database exclusively for its lifetime.
@@ -43,12 +50,16 @@ def snapshot():
             # Agents keep creating and deleting files while this runs; skip the ones that vanish.
             temporary = copied.with_name(f"{copied.name}.{os.getpid()}.backup-tmp")
             try:
-                if copied.exists() and not original.is_symlink():
+                # is_file, so a saved folder never passes as unchanged.
+                if copied.is_file() and not original.is_symlink():
                     a, b = original.stat(), copied.stat()
                     if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns:
                         continue
                 try:
                     shutil.copy2(original, temporary, follow_symlinks=False)
+                    # os.replace can't overwrite a folder, which the source may have turned into a link or file.
+                    if copied.is_dir() and not copied.is_symlink():
+                        shutil.rmtree(copied)
                     os.replace(temporary, copied)
                 finally:
                     temporary.unlink(missing_ok=True)
