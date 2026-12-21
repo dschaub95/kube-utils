@@ -66,13 +66,32 @@ spec:
           volumeMounts:
           - mountPath: /poweredge
             name: volume-poweredge
+            readOnly: true
+            recursiveReadOnly: Enabled  # also covers nested NFS exports such as projectbig
+          - mountPath: /poweredge/projectbig/homes/dschaub
+            name: volume-poweredge
+            subPath: projectbig/homes/dschaub
           - mountPath: /deltabonn-6
             name: volume-deltabonn-6
+            readOnly: true
+          - mountPath: /deltabonn-6/dschaub
+            name: volume-deltabonn-6
+            subPath: dschaub
+          - mountPath: /deltabonn-6/project/dschaub
+            name: volume-deltabonn-6
+            subPath: project/dschaub
           - mountPath: /epyc/projects/dschaub
             name: volume-deltabonn-6
             subPath: dschaub
           - mountPath: /bonn-epyc
             name: volume-epyc
+            readOnly: true
+          - mountPath: /bonn-epyc/homes/dschaub
+            name: volume-epyc
+            subPath: homes/dschaub
+          - mountPath: /bonn-epyc/projects/dschaub
+            name: volume-epyc
+            subPath: projects/dschaub
           - mountPath: /dev/shm
             name: dshm
         dnsPolicy: ClusterFirst
