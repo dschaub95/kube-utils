@@ -59,6 +59,13 @@ spec:
           volumeMounts:
           - mountPath: /deltabonn-6
             name: volume-deltabonn-6
+            readOnly: true
+          - mountPath: /deltabonn-6/dschaub
+            name: volume-deltabonn-6
+            subPath: dschaub
+          - mountPath: /deltabonn-6/project/dschaub
+            name: volume-deltabonn-6
+            subPath: project/dschaub
           - mountPath: /epyc/projects/dschaub
             name: volume-deltabonn-6
             subPath: dschaub
