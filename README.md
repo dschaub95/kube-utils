@@ -33,7 +33,9 @@ The workflow [`.github/workflows/docker.yml`](.github/workflows/docker.yml) buil
 
 To create a statefulset run (you need to adapt the mount paths in the file, according to your username etc.):
 
-**Make sure to replace all mentions of darius inside the file!**
+**Make sure to replace all mentions of darius and dschaub inside the file!**
+
+The small and A100 workspaces mount the shared volumes read-only. Only the `dschaub` folders are writable; writes elsewhere on the shares fail with "Read-only file system".
 
 ```bash
 kubectl apply -f ./kube/latest/statefulset_small.yaml

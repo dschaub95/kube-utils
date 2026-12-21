@@ -67,11 +67,7 @@ spec:
           - mountPath: /poweredge
             name: volume-poweredge
             readOnly: true
-          # projectbig is its own NFS export; the read-only /poweredge mount doesn't cover it.
-          - mountPath: /poweredge/projectbig
-            name: volume-poweredge
-            subPath: projectbig
-            readOnly: true
+            recursiveReadOnly: Enabled  # also covers nested NFS exports such as projectbig
           - mountPath: /poweredge/projectbig/homes/dschaub
             name: volume-poweredge
             subPath: projectbig/homes/dschaub
