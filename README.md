@@ -80,10 +80,12 @@ At startup, `workspace-start` runs a five-second Bubblewrap check. If it fails, 
 
 The small, A100 and CPU workspaces all run `workspace-start` with their own `T3_STATE_DIR` (`.t3-small`, `.t3-a100`, `.t3-cpu`).
 
+T3 launches its peer lookup helper through its own executable path. On Oracle UEK, starting T3 through `ld.so` makes that path point to the loader and peer linking fails with `EAI_AGAIN`. If the kernel rejects the original executable, startup and updates prepare a `t3-uek` copy beside it with a smaller ELF note visible to the kernel. The original stays intact. The launcher switches only after the selected executable passes `--version`.
+
 To update T3 Code in all of them without restarting the pods, run the script below. It installs the latest release, or the version you pass, keeps it across restarts, and rolls a pod back if the new server isn't healthy.
 
 ```bash
-./kube/update-t3.sh          # or ./kube/update-t3.sh 0.1.13
+./kube/update-t3.sh          # or ./kube/update-t3.sh 0.1.18
 ```
 
 The agent CLIs update themselves each time a pod starts. To roll out a changed manifest or a new image, apply it and delete the pod. T3 threads and agent sessions continue after the restart, from the snapshot taken at shutdown:

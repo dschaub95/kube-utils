@@ -290,12 +290,12 @@ RUN git config --global user.name "$GITHUB_NAME" \
 # A deployment sets T3_STATE_DIR (and TAILSCALE_STATE_DIR for Tailscale) and runs workspace-start.
 USER root
 COPY workspace/workspace-start workspace/t3-supervisor workspace/t3-update workspace/tailscale /usr/local/bin/
-COPY workspace/t3-backup.py /usr/local/lib/t3-workspace/
+COPY workspace/t3-backup.py workspace/t3-activate.py /usr/local/lib/t3-workspace/
 RUN chmod 755 /usr/local/bin/workspace-start /usr/local/bin/t3-supervisor /usr/local/bin/t3-update /usr/local/bin/tailscale \
-    && chmod 644 /usr/local/lib/t3-workspace/t3-backup.py
+    && chmod 644 /usr/local/lib/t3-workspace/*.py
 USER $USERNAME
 # Version a workspace starts with until t3-update records another in $T3_STATE_DIR/t3-version.
-ENV T3_DEFAULT_VERSION=0.1.13
+ENV T3_DEFAULT_VERSION=0.1.18
 ENV TAILSCALE_SOCKET="/home/${USERNAME}/.local/state/tailscale/tailscaled.sock"
 
 # these are necessary when deploying to the kubernetes cluster

@@ -61,11 +61,7 @@ if [ ! -x "$t3_dir/t3" ]; then
   tar -xzf "$t3_tmp/$t3_archive" --strip-components=1 -C "$t3_dir"
   rm -rf "$t3_tmp"
 fi
-# Oracle UEK rejects T3's oversized ELF note, so invoke the loader directly; this works on every kernel,
-# and t3-update finds the server by this command line.
-install -m 755 "$(readlink -f /lib64/ld-linux-x86-64.so.2)" "$t3_dir/ld.so"
-printf '#!/bin/sh\nexec "%s/ld.so" "%s/t3" "$@"\n' "$t3_dir" "$t3_dir" > "$HOME/.local/bin/t3"
-chmod 755 "$HOME/.local/bin/t3"
+python3 /usr/local/lib/t3-workspace/t3-activate.py "$t3_dir"
 
 # R 4.6 for the fastersom benchmark's R implementations lives on NFS; link it back into the ephemeral home
 r_prefix=/deltabonn-6/dschaub/tools/r-4.6
