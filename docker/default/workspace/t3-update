@@ -20,16 +20,22 @@ if [ ! -x "$d/t3" ]; then
   rm -rf "$t"
 fi
 activate "$new" || { log "could not activate $new; keeping $old"; exit 1; }
-echo "$new" > "$s/t3-version"
 log "killing $old serve $(serve_pid $old)"
 kill $(serve_pid $old)
 for i in $(seq 60); do
   sleep 5
-  if serve_pid $new >/dev/null && health; then log "$new healthy after ~$((i*5))s (pid $(serve_pid $new))"; exit 0; fi
+  if serve_pid "$new" >/dev/null && health; then
+    # Keep the last healthy version for pod restarts until the switch succeeds.
+    if echo "$new" > "$s/t3-version.tmp" && mv "$s/t3-version.tmp" "$s/t3-version"; then
+      log "$new healthy after ~$((i*5))s (pid $(serve_pid "$new"))"
+      exit 0
+    fi
+    log "could not save $new"
+    break
+  fi
 done
-log "$new not healthy; rolling back to $old"
+log "update to $new failed; rolling back to $old"
 activate "$old" || { log "could not restore $old"; exit 1; }
-echo "$old" > "$s/t3-version"
 kill $(serve_pid $new) 2>/dev/null
 for i in $(seq 36); do sleep 5; serve_pid $old >/dev/null && health && { log "rolled back, $old healthy"; exit 0; }; done
 log "ROLLBACK FAILED"

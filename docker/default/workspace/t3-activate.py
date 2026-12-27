@@ -22,6 +22,17 @@ def prepare(binary):
         if error.errno != errno.ENOEXEC:
             raise
 
+    compatible = binary.with_name("t3-uek")
+    stamp = binary.with_name("t3-uek.source")
+    info = binary.stat()
+    fingerprint = f"{info.st_ino}:{info.st_size}:{info.st_ctime_ns}"
+    try:
+        if stamp.read_text() == fingerprint and compatible.stat().st_size == info.st_size:
+            check(compatible)
+            return compatible
+    except (OSError, subprocess.SubprocessError):
+        pass  # Missing or unusable cache; rebuild from the release.
+
     # Oracle UEK rejects the oversized PT_NOTE containing Node's SEA payload.
     # Limit the kernel's file view to the GNU build ID. Node walks
     # the full in-memory note via p_memsz, backed by the unchanged PT_LOAD.
@@ -43,19 +54,22 @@ def prepare(binary):
         else:
             raise ValueError("Unrecognized T3 ELF layout on this kernel")
 
-    compatible = binary.with_name("t3-uek")
     with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
         candidate = Path(tmp) / compatible.name
-        shutil.copy(binary, candidate)
+        shutil.copyfile(binary, candidate)
         with candidate.open("r+b") as output:
             output.seek(pos + 32)  # Elf64_Phdr.p_filesz
             output.write(struct.pack("<Q", len(build_id)))
+        shutil.copymode(binary, candidate)
         check(candidate)
         candidate.replace(compatible)
+        marker = Path(tmp) / stamp.name
+        marker.write_text(fingerprint)
+        marker.replace(stamp)
     return compatible
 
 
-binary = prepare(Path(sys.argv[1]) / "t3")
+binary = prepare(Path(sys.argv[1]).absolute() / "t3")
 launcher = Path.home() / ".local/bin/t3"
 with tempfile.TemporaryDirectory(dir=launcher.parent) as tmp:
     script = Path(tmp) / "t3"
