@@ -6,7 +6,7 @@
 . "$HOME/.nvm/nvm.sh"
 export PATH="$HOME/.local/bin:$PATH"
 
-if ! timeout 5s bwrap --unshare-user --ro-bind / / /usr/bin/true; then
+if ! timeout -v -k 2s 5s bwrap --unshare-user --ro-bind / / /usr/bin/true; then
   echo 'Warning: Bubblewrap startup check failed. Sandboxed commands may fail. Continuing workspace startup.' >&2
 fi
 
