@@ -6,6 +6,10 @@
 . "$HOME/.nvm/nvm.sh"
 export PATH="$HOME/.local/bin:$PATH"
 
+if ! timeout -v -k 2s 5s bwrap --unshare-user --ro-bind / / /usr/bin/true; then
+  echo 'Warning: Bubblewrap startup check failed. Sandboxed commands may fail. Continuing workspace startup.' >&2
+fi
+
 if [ -n "${TAILSCALE_STATE_DIR:-}" ]; then
   mkdir -p -m 700 "$TAILSCALE_STATE_DIR" "${TAILSCALE_SOCKET%/*}"
   while true; do

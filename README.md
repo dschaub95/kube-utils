@@ -64,6 +64,18 @@ kubectl -n imsb exec -it statefulset-darius-cpu-0 -- /bin/bash
 
 This restricts filesystem access to mounted PVC data. It is not an absolute guarantee against container or kernel vulnerabilities, pre-existing hard links to files elsewhere on the PVC, or independent access to network storage services.
 
+### Local scratch and sandbox checks
+
+Use a private directory under `/tmp` for disposable builds. From the project root on NFS, copy the files you need without requesting owner, group or permission preservation:
+
+```bash
+scratch=$(mktemp -d /tmp/build.XXXXXXXX) && rsync -rlt --exclude=.git/ ./ "$scratch/"
+```
+
+A T3 server restart leaves the container running. Recreating the container clears its local scratch files. Keep checkpoints and results on the PVC and avoid saving paths into `/tmp` in scripts that need to survive a rollout.
+
+At startup, `workspace-start` runs a five-second Bubblewrap check. If it fails, check the container logs for the error and ask the cluster administrator to verify user namespace support and runtime restrictions. The workspace still starts with the existing security settings.
+
 ### Updating the workspaces
 
 The small, A100 and CPU workspaces all run `workspace-start` with their own `T3_STATE_DIR` (`.t3-small`, `.t3-a100`, `.t3-cpu`).

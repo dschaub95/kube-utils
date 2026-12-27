@@ -36,6 +36,10 @@ RUN apt-get update && \
     zip \
     git \
     git-lfs \
+    rsync \
+    ripgrep \
+    gdb \
+    psmisc \
     ccache \
     python3-dev \
     screen \
